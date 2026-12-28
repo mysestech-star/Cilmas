@@ -601,8 +601,7 @@ _ONE TEAM, ONE SPIRIT, ONE FAMILY_`;
     function exportCSV() {
       const rows = [['Nama','Usia','Lari(dtk)','Lempar(m)','RPE','Kondisi','Catatan','Tanggal']];
       getEvals().forEach(r => rows.push([r.name, r.age, r.sprint, r.throwDist, r.rpe, r.shoulder, r.coach, r.date]));
-      const csv = rows.map(r => r.map(x => `"${String(x).replace(/"/g,'""')}"`).join(',')).join('
-');
+      const csv = rows.map(r => r.map(x => `"${String(x).replace(/"/g,'""')}"`).join(',')).join('\n');
       const blob = new Blob([csv], { type: 'text/csv' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'evaluasi_cilmas_raya.csv'; a.click();
     }
