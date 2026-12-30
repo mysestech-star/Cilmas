@@ -1118,15 +1118,15 @@ async function delEval(origIdx) {
           <td class="px-4 py-2.5 font-mono">${r.maxThrow > 0 ? r.maxThrow.toFixed(1)+' m' : '-'}</td>
           <td class="px-4 py-2.5 font-mono">${r.avgRpe !== null ? r.avgRpe.toFixed(1) : '-'}</td>
           <td class="px-4 py-2.5 text-xs">${r.uniqueAlerts.length ? `<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300">${r.uniqueAlerts.join(', ')}</span>` : '<span class="text-emerald-400">Aman</span>'}</td>
-          <td class="px-4 py-2.5 no-print"><button onclick="copyMonthlyWA(${idx})" class="text-xs text-emerald-400 hover:underline">WA</button></td>
+          <td class="px-4 py-2.5 no-print"><button onclick="copyMonthlyWA(\'${esc(r.name).replace(/\'/g,"\\'")}\')" class="text-xs text-emerald-400 hover:underline">WA</button></td>
         </tr>
       `).join('');
     }
 
-    function copyMonthlyWA(idx) {
-      const r = computeMonthlyRecapRows()[idx];
+    function copyMonthlyWA(name) {
+      const r = computeMonthlyRecapRows().find(x=>x.name===name); if(!r){alert('Data atlet tidak ditemukan');return;}
       const mLabel = formatMonthLabel(document.getElementById('rekapMonth').value || 'ALL');
-      const msg = `*REKAP BULANAN ATLET — CILMAS RAYA ATLETIK KLUB JAKARTA*\nPeriode: ${mLabel}\nNama: ${r.name} (${r.age})\nTotal Sesi: ${r.sessions}\nPB 60m: ${r.pb60 !== null ? r.pb60.toFixed(2)+'s' : '-'} | PB 80m: ${r.pb80 !== null ? r.pb80.toFixed(2)+'s' : '-'} | PB 100m: ${r.pb100 !== null ? r.pb100.toFixed(2)+'s' : '-'}\nRata-rata Tes (1–3): ${r.avgTest !== null ? r.avgTest.toFixed(2)+'s' : '-'}\nLempar Maksimal: ${r.maxThrow > 0 ? r.maxThrow.toFixed(1)+' m' : '-'}\nRPE Rata-rata: ${r.avgRpe !== null ? r.avgRpe.toFixed(1)+'/10' : '-'}\nKondisi: ${r.uniqueAlerts.length ? r.uniqueAlerts.join(', ') : 'Aman'}\n_ONE TEAM, ONE SPIRIT, ONE FAMILY_`;
+      const msg = `*REKAP BULANAN ATLET — CILMAS RAYA ATLETIK KLUB JAKARTA*\nPeriode: ${mLabel}\nNama: ${r.name} (${r.age})\nTotal Sesi: ${r.sessions}\nPB 60m: ${r.pb60 !== null ? r.pb60.toFixed(2)+'s' : '-'} | PB 80m: ${r.pb80 !== null ? r.pb80.toFixed(2)+'s' : '-'} | PB 100m: ${r.pb100 !== null ? r.pb100.toFixed(2)+'s' : '-'} | PB 600m: ${fmtVal('600m',r.pb600)} | PB 800m: ${fmtVal('800m',r.pb800)}\nPB SLJ: ${fmtVal('SLJ',r.pbSLJ)} | PB VJ: ${fmtVal('VJ',r.pbVJ)} | Landing: ${fmtVal('Landing',r.pbLanding)}\nRata-rata Tes (1–3): ${r.avgTest !== null ? r.avgTest.toFixed(2)+'s' : '-'}\nLempar Maksimal: ${r.maxThrow > 0 ? r.maxThrow.toFixed(1)+' m' : '-'}\nRPE Rata-rata: ${r.avgRpe !== null ? r.avgRpe.toFixed(1)+'/10' : '-'}\nKondisi: ${r.uniqueAlerts.length ? r.uniqueAlerts.join(', ') : 'Aman'}\n_ONE TEAM, ONE SPIRIT, ONE FAMILY_`;
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(msg).then(() => alert(`Rekap bulanan ${esc(r.name)} disalin untuk WhatsApp!`));
       } else {
