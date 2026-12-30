@@ -480,9 +480,15 @@ if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){navigato
       window.supabase &&
       typeof window.supabase.createClient === "function";
 
-    const sb = isCloudConfigured
+    let sb = isCloudConfigured
       ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
       : null;
+
+    if(!sb && SUPABASE_URL.includes('supabase.co') && !SUPABASE_ANON_KEY.includes('YOUR')){
+      var _s=document.createElement('script');_s.src='https://unpkg.com/@supabase/supabase-js@2';
+      _s.onload=function(){try{sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);syncFromCloud(false);}catch(e){console.error(e)}};
+      document.head.appendChild(_s);
+    }
 
     function setCloudStatus(text, colorClass) {
       const el = document.getElementById('cloudStatus');
