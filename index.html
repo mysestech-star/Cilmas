@@ -405,7 +405,8 @@ if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){navigato
           <select id="rekapMonth" onchange="renderMonthlyRecap()" class="rounded-lg px-3 py-2 text-sm bg-slate-900 border border-slate-700">
             <option value="ALL">Semua Bulan</option>
           </select>
-          <select id="rekapEvent" onchange="renderMonthlyRecap()" class="rounded-lg px-3 py-2 text-sm bg-slate-900 border border-slate-700">
+          <select id="rekapName" onchange="renderMonthlyRecap()" class="rounded-lg px-3 py-2 text-sm bg-slate-900 border border-slate-700"><option value="ALL">Semua Atlet</option></select>
+<select id="rekapEvent" onchange="renderMonthlyRecap()" class="rounded-lg px-3 py-2 text-sm bg-slate-900 border border-slate-700">
             <option value="ALL">Semua Nomor</option>
             <option value="60m">60m</option>
             <option value="80m">80m</option>
@@ -703,6 +704,13 @@ function renderAgeCards() {
           monthKey:x.month_key||getMonthKey(x.eval_date),duration:x.duration??'',pain:x.pain??'',srpe:x.srpe??'',split1:x.split1??'',split2:x.split2??'',cond:x.cond||''
         }));
 
+        // Gabung, jangan timpa: data lokal yg belum ada di cloud dipertahankan + diupload
+        const localR=getRoster(),localE=getEvals();
+        const cloudRids=new Set(roster.map(x=>x.id)),cloudEids=new Set(evals.map(x=>x.id));
+        const onlyR=localR.filter(x=>!x.id||!cloudRids.has(x.id));
+        const onlyE=localE.filter(x=>!x.id||!cloudEids.has(x.id));
+        for(const x of onlyR){try{const{data,error}=await sb.from('roster').insert([{name:x.name,age:x.age,hadir:x.hadir||0,throws:x.throws||0,dob:x.dob||null,sex:x.sex||null,height:numOrNull(x.height),weight:numOrNull(x.weight)}]).select().single();if(!error&&data){x.id=data.id;roster.push(x);}}catch(e){roster.push(x);}}
+        for(const x of onlyE){try{const{data,error}=await sb.from('evaluations').insert([{name:x.name,age:x.age,event:x.event||'Umum',test1:numOrNull(x.test1),test2:numOrNull(x.test2),test3:numOrNull(x.test3),throw_dist:numOrNull(x.throwDist),rpe:x.rpe,shoulder:x.shoulder,coach:x.coach,eval_date:x.date,month_key:x.monthKey,duration:numOrNull(x.duration),pain:numOrNull(x.pain),srpe:numOrNull(x.srpe),split1:numOrNull(x.split1),split2:numOrNull(x.split2),cond:x.cond||null}]).select().single();if(!error&&data){x.id=data.id;evals.unshift(x);}else evals.unshift(x);}catch(e){evals.unshift(x);}}
         setRosterLocal(roster);setEvalsLocal(evals);
         try{const [gRes,tRes]=await Promise.all([sb.from('growth').select('*').order('created_at',{ascending:false}),sb.from('targets').select('*')]);
         if(!gRes.error&&gRes.data?.length)localStorage.setItem('cr_growth',JSON.stringify(gRes.data.map(x=>({name:x.name,h:x.height,sit:x.sit_height||'',w:x.weight||'',date:x.measure_date||''}))));
@@ -712,7 +720,7 @@ function renderAgeCards() {
       } catch (err) {
         console.error('Supabase sync error:', err);
         setCloudStatus('● Offline / Cache Lokal', 'text-rose-400');
-        if (showToast) alert('Gagal sinkronisasi ke Supabase. Menggunakan cache lokal.');
+        if (showToast) alert('Gagal sinkronisasi: '+(err.message||err.code||err)+'\nMenggunakan cache lokal.');
       }
     }
 
@@ -1072,7 +1080,13 @@ async function delEval(origIdx) {
     }
 
     function renderMonthlyRecap() {
-      const rows = computeMonthlyRecapRows();
+      const _sel=document.getElementById('rekapName');
+      if(_sel){const _cur=_sel.value;const _names=[...new Set([...getRoster().map(a=>a.name),...getEvals().map(r=>r.name)])].sort();
+      _sel.innerHTML='<option value="ALL">Semua Atlet</option>'+_names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');
+      _sel.value=_names.includes(_cur)?_cur:'ALL';}
+      let rows = computeMonthlyRecapRows();
+      const _nf=document.getElementById('rekapName')?.value||'ALL';
+      if(_nf!=='ALL')rows=rows.filter(r=>r.name===_nf);
       const activeRows = rows.filter(r => r.sessions > 0);
       const totalSessions = rows.reduce((a,b) => a+b.sessions, 0);
       const alertCount = rows.filter(r => r.uniqueAlerts.length > 0).length;
