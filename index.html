@@ -4,32 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Cilmas Raya Atletik Klub Jakarta — Aplikasi Pelatih (4–18 Tahun)</title>
-  <script src="https://cdn.tailwindcss.com">
-function getJSON(k){try{return JSON.parse(localStorage.getItem(k)||'[]')}catch(e){return[]}}
-function addGrowth(e){e.preventDefault();var a=getJSON('cr_growth');a.unshift({name:grName.value.trim(),h:+grHeight.value,sit:+grSit.value||'',w:+grWeight.value||'',date:new Date().toLocaleDateString('id-ID')});localStorage.setItem('cr_growth',JSON.stringify(a));if(sb)sb.from('growth').insert([{name:a[0].name,height:a[0].h,sit_height:numOrNull(a[0].sit),weight:numOrNull(a[0].w),measure_date:a[0].date}]).then(function(r){if(r.error)console.error(r.error)});e.target.reset();renderPro();}
-function addTarget(e){e.preventDefault();var a=getJSON('cr_targets').filter(function(x){return!(x.name===tgName.value.trim()&&x.event===tgEvent.value)});a.unshift({name:tgName.value.trim(),event:tgEvent.value,val:+tgVal.value,video:tgVideo.value.trim()});localStorage.setItem('cr_targets',JSON.stringify(a));if(sb){sb.from('targets').delete().eq('name',a[0].name).eq('event',a[0].event).then(function(){return sb.from('targets').insert([{name:a[0].name,event:a[0].event,val:a[0].val,video:a[0].video||null}])}).then(function(r){if(r&&r.error)console.error(r.error)});}e.target.reset();renderPro();}
-function pbOf(name,ev){var best=null;getEvals().filter(function(r){return r.name===name&&(r.event||'Umum')===ev}).forEach(function(r){var b=getTestNums(r).best;if(b!==null&&(best===null||(higherBetter(ev)?b>best:b<best)))best=b;});return best;}
-var NORMA={'11–12 Th':{'60m':9.5,'100m':15.5,'SLJ':1.7},'13–14 Th':{'60m':8.8,'100m':14.2,'SLJ':1.95,'600m':125},'15–16 Th':{'60m':8.2,'100m':13.2,'SLJ':2.2,'800m':165},'17–18 Th':{'60m':7.8,'100m':12.5,'SLJ':2.4,'800m':150}};
-function normaLabel(age,ev,pb){var n=NORMA[age]&&NORMA[age][ev];if(!n||pb===null)return'';var ok=higherBetter(ev)?pb>=n:pb<=n;var near=higherBetter(ev)?pb>=n*0.92:pb<=n*1.08;return ok?'🟢 Baik':near?'🟡 Berkembang':'🔴 Perlu Latihan';}
-function renderPro(){var last=+localStorage.getItem('cr_last_backup')||0;var days=last?Math.floor((Date.now()-last)/864e5):999;
-backupBox.innerHTML='💾 <strong>Backup:</strong> '+(last?days+' hari lalu':'belum pernah')+(days>=30?' <span class="text-rose-300 font-semibold">waktunya backup!</span>':'')+' <button onclick="exportJSON();localStorage.setItem(\'cr_last_backup\',Date.now());renderPro()" class="ml-2 px-3 py-1 rounded bg-sky-600 text-white text-xs">Backup JSON</button>';
-var g=getJSON('cr_growth'),seen={};
-growthList.innerHTML=g.slice(0,12).map(function(x){var note='';if(!seen[x.name]){seen[x.name]=1;var prev=g.filter(function(y){return y.name===x.name&&y!==x})[0];if(prev&&x.h>prev.h)note=' <span class="text-amber-300">+'+(x.h-prev.h).toFixed(1)+'cm'+(x.h-prev.h>=3?' — growth spurt? turunkan dosis':'')+'</span>';}return '<div>'+esc(x.name)+': '+x.h+'cm'+(x.sit?' duduk '+x.sit:'')+(x.w?' • '+x.w+'kg':'')+' <span class="text-slate-500">'+x.date+'</span>'+note+'</div>';}).join('')||'<span class="text-slate-500">Belum ada data.</span>';
-targetList.innerHTML=getJSON('cr_targets').map(function(x){var pb=pbOf(x.name,x.event);var diff=pb===null?null:(higherBetter(x.event)?x.val-pb:pb-x.val);return '<div>'+esc(x.name)+' '+evLabel(x.event)+': target <b>'+fmtVal(x.event,x.val)+'</b> PB '+fmtVal(x.event,pb)+(diff===null?'':diff<=0?' <span class="text-emerald-400">✅ tercapai</span>':' <span class="text-amber-300">kurang '+diff.toFixed(2)+'</span>')+(x.video?' <a class="text-sky-400 underline" target="_blank" href="'+esc(x.video)+'">video</a>':'')+'</div>';}).join('')||'<span class="text-slate-500">Belum ada target.</span>';
-var loads={},pain={};getEvals().forEach(function(r){var day=parseInt((r.date||'').split('/')[0])||1;var wk=(r.monthKey||'')+'-M'+Math.ceil(day/7);var k=r.name+'|'+wk;loads[k]=(loads[k]||0)+(+r.srpe||0);if(+r.pain>=3||(r.shoulder&&r.shoulder!=='Aman'))pain[r.name]=(pain[r.name]||0)+1;});
-var by={};Object.keys(loads).forEach(function(k){var p=k.split('|');(by[p[0]]=by[p[0]]||[]).push([p[1],loads[k]]);});
-loadList.innerHTML=Object.keys(by).map(function(n){var arr=by[n].sort();var l=arr.slice(-2);var jump=l.length===2&&l[0][1]>0&&l[1][1]>l[0][1]*1.1;return '<div>'+esc(n)+': '+arr.slice(-4).map(function(x){return x[0].slice(5)+'='+x[1]}).join(' • ')+(jump?' <span class="text-rose-300 font-semibold">⚠️ naik >10%</span>':'')+(pain[n]>=3?' <span class="text-rose-300 font-semibold">🔴 alert '+pain[n]+'x periksa</span>':pain[n]?' <span class="text-amber-300">alert '+pain[n]+'x</span>':'')+'</div>';}).join('')||'<span class="text-slate-500">Belum ada sRPE (isi durasi+RPE).</span>';
-var ev=rankEvent.value;var names=[];getEvals().forEach(function(r){if(names.indexOf(r.name)<0)names.push(r.name)});
-var rows=names.map(function(n){var e=getEvals().filter(function(r){return r.name===n})[0];return{n:n,pb:pbOf(n,ev),age:e&&e.age}}).filter(function(x){return x.pb!==null}).sort(function(a,b){return higherBetter(ev)?b.pb-a.pb:a.pb-b.pb});
-rankList.innerHTML=rows.map(function(x,i){return '<div>'+(i+1)+'. '+esc(x.n)+' ('+(x.age||'-')+') <b>'+fmtVal(ev,x.pb)+'</b> '+normaLabel(x.age,ev,x.pb)+'</div>';}).join('')||'<span class="text-slate-500">Belum ada PB.</span>';}
-var _sw=switchTab;switchTab=function(id){_sw(id);if(id==='pro')renderPro();};
-
-
-function onEvalFilterChange(){const v=document.getElementById('evalNameFilter').value;
- if(v!=='ALL'){document.getElementById('evName').value=v;autoAge();}
- renderEvals();renderTrendChart();}
-
-</script>
+  <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     @media print {
@@ -1231,5 +1206,33 @@ async function delEval(origIdx) {
     renderMonthlyRecap();
     syncFromCloud(false);
   </script>
+<script>
+
+function getJSON(k){try{return JSON.parse(localStorage.getItem(k)||'[]')}catch(e){return[]}}
+function addGrowth(e){e.preventDefault();var a=getJSON('cr_growth');a.unshift({name:grName.value.trim(),h:+grHeight.value,sit:+grSit.value||'',w:+grWeight.value||'',date:new Date().toLocaleDateString('id-ID')});localStorage.setItem('cr_growth',JSON.stringify(a));if(sb)sb.from('growth').insert([{name:a[0].name,height:a[0].h,sit_height:numOrNull(a[0].sit),weight:numOrNull(a[0].w),measure_date:a[0].date}]).then(function(r){if(r.error)console.error(r.error)});e.target.reset();renderPro();}
+function addTarget(e){e.preventDefault();var a=getJSON('cr_targets').filter(function(x){return!(x.name===tgName.value.trim()&&x.event===tgEvent.value)});a.unshift({name:tgName.value.trim(),event:tgEvent.value,val:+tgVal.value,video:tgVideo.value.trim()});localStorage.setItem('cr_targets',JSON.stringify(a));if(sb){sb.from('targets').delete().eq('name',a[0].name).eq('event',a[0].event).then(function(){return sb.from('targets').insert([{name:a[0].name,event:a[0].event,val:a[0].val,video:a[0].video||null}])}).then(function(r){if(r&&r.error)console.error(r.error)});}e.target.reset();renderPro();}
+function pbOf(name,ev){var best=null;getEvals().filter(function(r){return r.name===name&&(r.event||'Umum')===ev}).forEach(function(r){var b=getTestNums(r).best;if(b!==null&&(best===null||(higherBetter(ev)?b>best:b<best)))best=b;});return best;}
+var NORMA={'11–12 Th':{'60m':9.5,'100m':15.5,'SLJ':1.7},'13–14 Th':{'60m':8.8,'100m':14.2,'SLJ':1.95,'600m':125},'15–16 Th':{'60m':8.2,'100m':13.2,'SLJ':2.2,'800m':165},'17–18 Th':{'60m':7.8,'100m':12.5,'SLJ':2.4,'800m':150}};
+function normaLabel(age,ev,pb){var n=NORMA[age]&&NORMA[age][ev];if(!n||pb===null)return'';var ok=higherBetter(ev)?pb>=n:pb<=n;var near=higherBetter(ev)?pb>=n*0.92:pb<=n*1.08;return ok?'🟢 Baik':near?'🟡 Berkembang':'🔴 Perlu Latihan';}
+function renderPro(){var last=+localStorage.getItem('cr_last_backup')||0;var days=last?Math.floor((Date.now()-last)/864e5):999;
+backupBox.innerHTML='💾 <strong>Backup:</strong> '+(last?days+' hari lalu':'belum pernah')+(days>=30?' <span class="text-rose-300 font-semibold">waktunya backup!</span>':'')+' <button onclick="exportJSON();localStorage.setItem(\'cr_last_backup\',Date.now());renderPro()" class="ml-2 px-3 py-1 rounded bg-sky-600 text-white text-xs">Backup JSON</button>';
+var g=getJSON('cr_growth'),seen={};
+growthList.innerHTML=g.slice(0,12).map(function(x){var note='';if(!seen[x.name]){seen[x.name]=1;var prev=g.filter(function(y){return y.name===x.name&&y!==x})[0];if(prev&&x.h>prev.h)note=' <span class="text-amber-300">+'+(x.h-prev.h).toFixed(1)+'cm'+(x.h-prev.h>=3?' — growth spurt? turunkan dosis':'')+'</span>';}return '<div>'+esc(x.name)+': '+x.h+'cm'+(x.sit?' duduk '+x.sit:'')+(x.w?' • '+x.w+'kg':'')+' <span class="text-slate-500">'+x.date+'</span>'+note+'</div>';}).join('')||'<span class="text-slate-500">Belum ada data.</span>';
+targetList.innerHTML=getJSON('cr_targets').map(function(x){var pb=pbOf(x.name,x.event);var diff=pb===null?null:(higherBetter(x.event)?x.val-pb:pb-x.val);return '<div>'+esc(x.name)+' '+evLabel(x.event)+': target <b>'+fmtVal(x.event,x.val)+'</b> PB '+fmtVal(x.event,pb)+(diff===null?'':diff<=0?' <span class="text-emerald-400">✅ tercapai</span>':' <span class="text-amber-300">kurang '+diff.toFixed(2)+'</span>')+(x.video?' <a class="text-sky-400 underline" target="_blank" href="'+esc(x.video)+'">video</a>':'')+'</div>';}).join('')||'<span class="text-slate-500">Belum ada target.</span>';
+var loads={},pain={};getEvals().forEach(function(r){var day=parseInt((r.date||'').split('/')[0])||1;var wk=(r.monthKey||'')+'-M'+Math.ceil(day/7);var k=r.name+'|'+wk;loads[k]=(loads[k]||0)+(+r.srpe||0);if(+r.pain>=3||(r.shoulder&&r.shoulder!=='Aman'))pain[r.name]=(pain[r.name]||0)+1;});
+var by={};Object.keys(loads).forEach(function(k){var p=k.split('|');(by[p[0]]=by[p[0]]||[]).push([p[1],loads[k]]);});
+loadList.innerHTML=Object.keys(by).map(function(n){var arr=by[n].sort();var l=arr.slice(-2);var jump=l.length===2&&l[0][1]>0&&l[1][1]>l[0][1]*1.1;return '<div>'+esc(n)+': '+arr.slice(-4).map(function(x){return x[0].slice(5)+'='+x[1]}).join(' • ')+(jump?' <span class="text-rose-300 font-semibold">⚠️ naik >10%</span>':'')+(pain[n]>=3?' <span class="text-rose-300 font-semibold">🔴 alert '+pain[n]+'x periksa</span>':pain[n]?' <span class="text-amber-300">alert '+pain[n]+'x</span>':'')+'</div>';}).join('')||'<span class="text-slate-500">Belum ada sRPE (isi durasi+RPE).</span>';
+var ev=rankEvent.value;var names=[];getEvals().forEach(function(r){if(names.indexOf(r.name)<0)names.push(r.name)});
+var rows=names.map(function(n){var e=getEvals().filter(function(r){return r.name===n})[0];return{n:n,pb:pbOf(n,ev),age:e&&e.age}}).filter(function(x){return x.pb!==null}).sort(function(a,b){return higherBetter(ev)?b.pb-a.pb:a.pb-b.pb});
+rankList.innerHTML=rows.map(function(x,i){return '<div>'+(i+1)+'. '+esc(x.n)+' ('+(x.age||'-')+') <b>'+fmtVal(ev,x.pb)+'</b> '+normaLabel(x.age,ev,x.pb)+'</div>';}).join('')||'<span class="text-slate-500">Belum ada PB.</span>';}
+var _sw=switchTab;switchTab=function(id){_sw(id);if(id==='pro')renderPro();};
+
+
+function onEvalFilterChange(){const v=document.getElementById('evalNameFilter').value;
+ if(v!=='ALL'){document.getElementById('evName').value=v;autoAge();}
+ renderEvals();renderTrendChart();}
+
+
+</script>
 </body>
 </html>
