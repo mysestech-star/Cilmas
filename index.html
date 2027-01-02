@@ -188,9 +188,9 @@ if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){navigato
           <button onclick="sendCurrentToTest()" class="w-full mt-2 px-3 py-2 rounded-lg bg-amber-600 text-sm font-semibold text-white no-print">Kirim Waktu Ini ke Evaluasi</button>
 <div class="mt-4 pt-4 border-t border-slate-800 no-print">
             <h4 class="font-semibold text-sm mb-1">Mode 4 Atlet — Satu Heat (start bareng)</h4>
-            <p class="text-[11px] text-slate-400 mb-2">Nomor mengikuti pilihan di form Evaluasi. Isi sampai 4 nama, tekan Mulai di atas, lalu tekan Finish saat masing-masing sampai.</p>
+            <p class="text-[11px] text-slate-400 mb-2">Pilih nomor di bawah ini. Isi sampai 4 nama, tekan Mulai di atas, lalu tekan Finish saat masing-masing sampai.</p>
             <div class="grid grid-cols-2 gap-2">
-              <input id="dualNameA" list="rosterNames" placeholder="Atlet A" class="rounded-lg px-3 py-2 text-sm bg-slate-950 border border-slate-700 w-full"/>
+              <label class="text-xs text-slate-400">Nomor lomba</label><select id="heatEvent" onchange="document.getElementById('evEvent').value=this.value" class="w-full mt-1 mb-2 rounded-lg px-3 py-2 text-sm bg-slate-950 border border-slate-700"><option value="60m">Lari 60m</option><option value="80m">Lari 80m</option><option value="100m">Lari 100m</option><option value="400m">Lari 400m</option><option value="600m">Lari 600m</option><option value="800m">Lari 800m</option></select><input id="dualNameA" list="rosterNames" placeholder="Atlet A" class="rounded-lg px-3 py-2 text-sm bg-slate-950 border border-slate-700 w-full"/>
               <input id="dualNameB" list="rosterNames" placeholder="Atlet B" class="rounded-lg px-3 py-2 text-sm bg-slate-950 border border-slate-700 w-full"/>
               <button onclick="dualFinish('A')" id="dualBtnA" class="px-3 py-4 rounded-xl bg-emerald-600 text-white font-bold">FINISH A</button>
               <button onclick="dualFinish('B')" id="dualBtnB" class="px-3 py-4 rounded-xl bg-sky-600 text-white font-bold">FINISH B</button>
@@ -1325,13 +1325,13 @@ function dualFinish(k){const t=swTimer?swElapsed+Date.now()-swStart:swElapsed;
  if(t<=0){alert('Tekan Mulai dulu');return;}
  if(dualTimes[k]!==null)return;
  dualTimes[k]=+(t/1000).toFixed(2);
- const ev=document.getElementById('evEvent').value;
+ const ev=document.getElementById('heatEvent')?.value||document.getElementById('evEvent').value;
  document.getElementById('dualRes'+k).textContent=['400m','600m','800m'].includes(ev)?fmtVal(ev,dualTimes[k]):dualTimes[k]+' dtk';
  document.getElementById('dualBtn'+k).style.opacity=.45;
  if(navigator.vibrate)navigator.vibrate(60);}
 function dualReset(){dualTimes={A:null,B:null,C:null,D:null};['A','B','C','D'].forEach(k=>{document.getElementById('dualRes'+k).textContent='-';document.getElementById('dualBtn'+k).style.opacity=1;});}
 async function dualSave(){
- const ev=document.getElementById('evEvent').value;
+ const ev=document.getElementById('heatEvent')?.value||document.getElementById('evEvent').value;
  const rows=['A','B','C','D'].map(k=>({name:document.getElementById('dualName'+k).value.trim(),time:dualTimes[k]})).filter(x=>x.name&&x.time!==null);
  if(!rows.length){alert('Isi nama dan tekan Finish dulu');return;}
  const _filled=['A','B','C','D'].filter(k=>document.getElementById('dualName'+k).value.trim()).length;
@@ -1352,6 +1352,7 @@ async function dualSave(){
 
 
 </script>
-<script>function onEvalFilterChange(){const v=document.getElementById('evalNameFilter').value;if(v!=='ALL'){document.getElementById('evName').value=v;autoAge();}renderEvals();renderTrendChart();}</script>
+<script>function onEvalFilterChange(){const v=document.getElementById('evalNameFilter').value;if(v!=='ALL'){document.getElementById('evName').value=v;autoAge();}renderEvals();renderTrendChart();}
+setInterval(()=>{const h=document.getElementById('heatEvent'),e=document.getElementById('evEvent');if(h&&e&&document.activeElement!==h&&['60m','80m','100m','400m','600m','800m'].includes(e.value))h.value=e.value;},1000);</script>
 </body>
 </html>
