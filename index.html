@@ -25,67 +25,9 @@ rankList.innerHTML=rows.map(function(x,i){return '<div>'+(i+1)+'. '+esc(x.n)+' (
 var _sw=switchTab;switchTab=function(id){_sw(id);if(id==='pro')renderPro();};
 
 
-function autoAge(){const n=document.getElementById('evName').value.trim().toLowerCase();const a=getRoster().find(x=>x.name.toLowerCase()===n);if(!a)return;
- const sel=document.getElementById('evAge');const opts=[...sel.options].map(o=>o.value);
- if(opts.includes(a.age))sel.value=a.age;
- else{const num=parseInt(a.age);const g=num<=6?'4–6 Th':num<=10?'7–10 Th':num<=12?'11–12 Th':num<=14?'13–14 Th':num<=16?'15–16 Th':'17–18 Th';sel.value=g;}}
-let _undo=null,_undoTimer=null;
-function showUndo(item,idx){_undo={item,idx};let b=document.getElementById('undoBar');
- if(!b){b=document.createElement('div');b.id='undoBar';b.style.cssText='position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:9998;background:#1e293b;border:1px solid #475569;color:#fff;padding:12px 16px;border-radius:12px;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.5)';document.body.appendChild(b);}
- b.innerHTML='Data dihapus. <button onclick="undoDelete()" style="color:#38bdf8;font-weight:700;margin-left:8px">Urungkan</button>';
- b.style.display='block';clearTimeout(_undoTimer);_undoTimer=setTimeout(()=>{b.style.display='none';_undo=null;},8000);}
-async function undoDelete(){if(!_undo)return;const arr=getEvals();const item=_undo.item;delete item.id;arr.splice(Math.min(_undo.idx,arr.length),0,item);setEvalsLocal(arr);
- document.getElementById('undoBar').style.display='none';_undo=null;
- if(sb){try{const{data,error}=await sb.from('evaluations').insert([{name:item.name,age:item.age,event:item.event,test1:numOrNull(item.test1),test2:numOrNull(item.test2),test3:numOrNull(item.test3),throw_dist:numOrNull(item.throwDist),rpe:item.rpe,shoulder:item.shoulder,coach:item.coach,eval_date:item.date,month_key:item.monthKey,duration:numOrNull(item.duration),pain:numOrNull(item.pain),srpe:numOrNull(item.srpe),split1:numOrNull(item.split1),split2:numOrNull(item.split2),cond:item.cond||null}]).select().single();if(!error&&data){item.id=data.id;setEvalsLocal(arr);}}catch(e){}}}
-let editingRoster=null;
-function editRoster(i){const r=getRoster()[i];if(!r)return;editingRoster=i;
- const set=(id,v)=>{const e=document.getElementById(id);if(e)e.value=v??'';};
- set('athName',r.name);set('athAge',r.age);set('athDob',r.dob);set('athSex',r.sex);set('athHeight',r.height);set('athWeight',r.weight);
- document.getElementById('athName').scrollIntoView({behavior:'smooth'});alert('Mode edit: ubah data lalu klik tombol tambah/simpan atlet.');}
-
-
-async function allPresent(){const r=getRoster();if(!r.length){alert('Roster kosong');return;}if(!confirm('Tandai semua '+r.length+' atlet hadir (+1)?'))return;
- r.forEach(x=>x.hadir=(x.hadir||0)+1);setRosterLocal(r);
- if(sb)for(const x of r){if(x.id)sb.from('roster').update({hadir:x.hadir}).eq('id',x.id).then(res=>{if(res.error)console.error(res.error)});}}
-async function allAbsentUndo(){const r=getRoster();r.forEach(x=>x.hadir=Math.max(0,(x.hadir||0)-1));setRosterLocal(r);
- if(sb)for(const x of r){if(x.id)sb.from('roster').update({hadir:x.hadir}).eq('id',x.id).then(res=>{if(res.error)console.error(res.error)});}}
-function updateSyncBar(){const el=document.getElementById('syncBarText');if(!el)return;
- el.textContent=!navigator.onLine?'🔴 Offline — data tersimpan di HP':sb?'🟢 Online — Supabase terhubung':'🟡 Online — mode lokal';
- el.style.color=!navigator.onLine?'#fda4af':sb?'#6ee7b7':'#fcd34d';}
-window.addEventListener('online',()=>{updateSyncBar();if(sb)syncFromCloud(false);});
-window.addEventListener('offline',updateSyncBar);
-setInterval(updateSyncBar,3000);updateSyncBar();
-
-
-let dualTimes={A:null,B:null,C:null,D:null};
-function dualFinish(k){const t=swTimer?swElapsed+Date.now()-swStart:swElapsed;
- if(t<=0){alert('Tekan Mulai dulu');return;}
- if(dualTimes[k]!==null)return;
- dualTimes[k]=+(t/1000).toFixed(2);
- const ev=document.getElementById('evEvent').value;
- document.getElementById('dualRes'+k).textContent=['400m','600m','800m'].includes(ev)?fmtVal(ev,dualTimes[k]):dualTimes[k]+' dtk';
- document.getElementById('dualBtn'+k).style.opacity=.45;
- if(navigator.vibrate)navigator.vibrate(60);}
-function dualReset(){dualTimes={A:null,B:null,C:null,D:null};['A','B','C','D'].forEach(k=>{document.getElementById('dualRes'+k).textContent='-';document.getElementById('dualBtn'+k).style.opacity=1;});}
-async function dualSave(){
- const ev=document.getElementById('evEvent').value;
- const rows=['A','B','C','D'].map(k=>({name:document.getElementById('dualName'+k).value.trim(),time:dualTimes[k]})).filter(x=>x.name&&x.time!==null);
- if(!rows.length){alert('Isi nama dan tekan Finish dulu');return;}
- const _filled=['A','B','C','D'].filter(k=>document.getElementById('dualName'+k).value.trim()).length;
- if(rows.length<_filled&&!confirm('Baru '+rows.length+' dari '+_filled+' atlet yang finish. Simpan yang sudah finish saja?'))return;
- const today=new Date();const date=today.toISOString().slice(0,10);const monthKey=date.slice(0,7);
- const dup=rows.some(r=>getEvals().some(x=>x.name.toLowerCase()===r.name.toLowerCase()&&(x.event||'Umum')===ev&&x.date===date));
- if(dup&&!confirm('Ada data nama+nomor+tanggal yang sama hari ini. Tetap simpan?'))return;
- const arr=getEvals();
- for(const r of rows){
-  const ath=getRoster().find(x=>x.name.toLowerCase()===r.name.toLowerCase());
-  const item={name:r.name,age:ath?ath.age:document.getElementById('evAge').value,event:ev,test1:String(r.time),test2:'',test3:'',throwDist:'',split1:'',split2:'',cond:'',rpe:document.getElementById('evRpe').value||'-',duration:'',pain:'',srpe:'',shoulder:document.getElementById('evShoulder').value,coach:'Stopwatch heat 4 atlet',date,monthKey};
-  arr.push(item);
-  if(sb){try{const{data,error}=await sb.from('evaluations').insert([{name:item.name,age:item.age,event:ev,test1:r.time,rpe:item.rpe,shoulder:item.shoulder,coach:item.coach,eval_date:date,month_key:monthKey}]).select().single();if(!error&&data)item.id=data.id;}catch(e){console.error(e)}}
- }
- setEvalsLocal(arr);dualReset();swReset();
- alert(rows.length+' data tersimpan ke Evaluasi nomor '+evLabel(ev));
- switchTab('evaluasi');}
+function onEvalFilterChange(){const v=document.getElementById('evalNameFilter').value;
+ if(v!=='ALL'){document.getElementById('evName').value=v;autoAge();}
+ renderEvals();renderTrendChart();}
 
 </script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -193,8 +135,7 @@ if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){navigato
       </div>
     </div>
 
-    <div id="syncBar" class="no-print mb-4 px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs flex justify-between"><span id="syncBarText">● Memeriksa koneksi...</span><button onclick="syncFromCloud(true)" class="text-sky-400 font-semibold">Sinkronkan</button></div>
-<!-- Tab 1: 7 Pilar -->
+    <!-- Tab 1: 7 Pilar -->
     <section id="tab-pilar" class="tab-section space-y-6">
       <header>
         <h2 class="text-2xl font-bold">7 Pilar Materi Kurikulum Atletik & Lari</h2>
@@ -268,28 +209,7 @@ if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){navigato
             <button onclick="swLap()" class="px-3 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-sm font-semibold text-white">Split</button>
             <button onclick="swReset()" class="px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-sm font-semibold text-white">Reset</button>
           </div>
-          <button onclick="sendCurrentToTest()" class="w-full mt-2 px-3 py-2 rounded-lg bg-amber-600 text-sm font-semibold text-white no-print">Kirim Waktu Ini ke Evaluasi</button>
-<div class="mt-4 pt-4 border-t border-slate-800 no-print">
-            <h4 class="font-semibold text-sm mb-1">Mode 4 Atlet — Satu Heat (start bareng)</h4>
-            <p class="text-[11px] text-slate-400 mb-2">Nomor mengikuti pilihan di form Evaluasi. Isi sampai 4 nama, tekan Mulai di atas, lalu tekan Finish saat masing-masing sampai.</p>
-            <div class="grid grid-cols-2 gap-2">
-              <input id="dualNameA" list="rosterNames" placeholder="Atlet A" class="rounded-lg px-3 py-2 text-sm bg-slate-950 border border-slate-700 w-full"/>
-              <input id="dualNameB" list="rosterNames" placeholder="Atlet B" class="rounded-lg px-3 py-2 text-sm bg-slate-950 border border-slate-700 w-full"/>
-              <button onclick="dualFinish('A')" id="dualBtnA" class="px-3 py-4 rounded-xl bg-emerald-600 text-white font-bold">FINISH A</button>
-              <button onclick="dualFinish('B')" id="dualBtnB" class="px-3 py-4 rounded-xl bg-sky-600 text-white font-bold">FINISH B</button>
-              <div id="dualResA" class="text-center font-mono text-emerald-400">-</div>
-              <div id="dualResB" class="text-center font-mono text-sky-400">-</div>
-              <input id="dualNameC" list="rosterNames" placeholder="Atlet C" class="rounded-lg px-3 py-2 text-sm bg-slate-950 border border-slate-700 w-full"/>
-              <input id="dualNameD" list="rosterNames" placeholder="Atlet D" class="rounded-lg px-3 py-2 text-sm bg-slate-950 border border-slate-700 w-full"/>
-              <button onclick="dualFinish('C')" id="dualBtnC" class="px-3 py-4 rounded-xl bg-amber-600 text-white font-bold">FINISH C</button>
-              <button onclick="dualFinish('D')" id="dualBtnD" class="px-3 py-4 rounded-xl bg-rose-600 text-white font-bold">FINISH D</button>
-              <div id="dualResC" class="text-center font-mono text-amber-400">-</div>
-              <div id="dualResD" class="text-center font-mono text-rose-400">-</div>
-            </div>
-            <button onclick="dualSave()" class="w-full mt-3 px-3 py-2.5 rounded-lg bg-amber-600 text-sm font-semibold text-white">Simpan Semua ke Evaluasi</button>
-            <button onclick="dualReset()" class="w-full mt-2 px-3 py-1.5 rounded-lg bg-slate-700 text-xs text-white">Reset Mode Heat</button>
-          </div>
-<ul id="swLaps" class="mt-3 space-y-1.5 max-h-44 overflow-y-auto text-xs font-mono"></ul>
+          <ul id="swLaps" class="mt-3 space-y-1.5 max-h-44 overflow-y-auto text-xs font-mono"></ul>
         </div>
 
         <!-- Interval / Tabata Timer -->
@@ -360,7 +280,7 @@ if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){navigato
               <th class="px-4 py-3 no-print">Aksi</th>
             </tr>
           </thead>
-          <div class="no-print flex gap-2 mb-2"><button onclick="allPresent()" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold">✓ Semua Hadir (+1)</button><button onclick="allAbsentUndo()" class="px-3 py-1.5 rounded-lg bg-slate-700 text-white text-xs">Batalkan Semua (+1)</button></div><tbody id="rosterBody" class="divide-y divide-slate-800"></tbody>
+          <tbody id="rosterBody" class="divide-y divide-slate-800"></tbody>
         </table>
       </div>
     </section>
@@ -414,13 +334,12 @@ if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){navigato
         <button onclick="switchEvalSubTab('ALL')" data-subtab="ALL" class="subtab-btn subtab-active px-4 py-2 rounded-lg text-xs font-semibold border border-slate-700 transition">Semua Nomor</button>
         <button onclick="switchEvalSubTab('60m')" data-subtab="60m" class="subtab-btn px-4 py-2 rounded-lg text-xs font-semibold bg-slate-900 border border-slate-700 hover:bg-slate-800 transition">Lari 60 Meter</button>
         <button onclick="switchEvalSubTab('80m')" data-subtab="80m" class="subtab-btn px-4 py-2 rounded-lg text-xs font-semibold bg-slate-900 border border-slate-700 hover:bg-slate-800 transition">Lari 80 Meter</button>
-        <button onclick="switchEvalSubTab('100m')" data-subtab="100m" class="subtab-btn px-4 py-2 rounded-lg text-xs font-semibold bg-slate-900 border border-slate-700 hover:bg-slate-800 transition">Lari 100 Meter</button><button onclick="switchEvalSubTab('SLJ')" data-subtab="SLJ" class="subtab-btn px-4 py-2 rounded-lg text-xs font-semibold bg-slate-900 border border-slate-700 transition">Standing Long Jump</button><button onclick="switchEvalSubTab('VJ')" data-subtab="VJ" class="subtab-btn px-4 py-2 rounded-lg text-xs font-semibold bg-slate-900 border border-slate-700 transition">Lompat Vertikal</button><button onclick="switchEvalSubTab('400m')" data-subtab="400m" class="subtab-btn px-4 py-2 rounded-lg text-xs font-semibold bg-slate-900 border border-slate-700 transition">Lari 400m</button><button onclick="switchEvalSubTab('600m')" data-subtab="600m" class="subtab-btn px-4 py-2 rounded-lg text-xs font-semibold bg-slate-900 border border-slate-700 transition">Lari 600m</button><button onclick="switchEvalSubTab('800m')" data-subtab="800m" class="subtab-btn px-4 py-2 rounded-lg text-xs font-semibold bg-slate-900 border border-slate-700 transition">Lari 800m</button><button onclick="switchEvalSubTab('Landing')" data-subtab="Landing" class="subtab-btn px-4 py-2 rounded-lg text-xs font-semibold bg-slate-900 border border-slate-700 transition">Landing</button><button onclick="switchEvalSubTab('Umum')" data-subtab="Umum" class="subtab-btn px-4 py-2 rounded-lg text-xs font-semibold bg-slate-900 border border-slate-700 transition">Lempar</button>
+        <button onclick="switchEvalSubTab('100m')" data-subtab="100m" class="subtab-btn px-4 py-2 rounded-lg text-xs font-semibold bg-slate-900 border border-slate-700 hover:bg-slate-800 transition">Lari 100 Meter</button><button onclick="switchEvalSubTab('SLJ')" data-subtab="SLJ" class="subtab-btn px-4 py-2 rounded-lg text-xs font-semibold bg-slate-900 border border-slate-700 transition">Standing Long Jump</button><button onclick="switchEvalSubTab('VJ')" data-subtab="VJ" class="subtab-btn px-4 py-2 rounded-lg text-xs font-semibold bg-slate-900 border border-slate-700 transition">Lompat Vertikal</button><button onclick="switchEvalSubTab('600m')" data-subtab="600m" class="subtab-btn px-4 py-2 rounded-lg text-xs font-semibold bg-slate-900 border border-slate-700 transition">Lari 600m</button><button onclick="switchEvalSubTab('800m')" data-subtab="800m" class="subtab-btn px-4 py-2 rounded-lg text-xs font-semibold bg-slate-900 border border-slate-700 transition">Lari 800m</button><button onclick="switchEvalSubTab('Landing')" data-subtab="Landing" class="subtab-btn px-4 py-2 rounded-lg text-xs font-semibold bg-slate-900 border border-slate-700 transition">Landing</button><button onclick="switchEvalSubTab('Umum')" data-subtab="Umum" class="subtab-btn px-4 py-2 rounded-lg text-xs font-semibold bg-slate-900 border border-slate-700 transition">Lempar</button>
       </div>
 
-      <div class="no-print flex gap-2 items-center"><label class="text-xs text-slate-400">Filter atlet:</label><select id="evalNameFilter" onchange="renderEvals();renderTrendChart()" class="rounded-lg px-3 py-2 text-sm bg-slate-900 border border-slate-700"><option value="ALL">Semua Atlet</option></select></div>
-<form onsubmit="addEvaluation(event)" class="no-print panel-card bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+      <form onsubmit="addEvaluation(event)" class="no-print panel-card bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
         <div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-2.5">
-          <input required id="evName" list="rosterNames" oninput="autoAge()" onchange="autoAge()" placeholder="Nama Atlet" class="rounded-lg px-3 py-2 text-sm bg-slate-950 border border-slate-700" />
+          <input required id="evName" list="rosterNames" placeholder="Nama Atlet" class="rounded-lg px-3 py-2 text-sm bg-slate-950 border border-slate-700" />
           <datalist id="rosterNames"></datalist>
           <select id="evAge" class="rounded-lg px-3 py-2 text-sm bg-slate-950 border border-slate-700">
             <option value="4–6 Th">4–6 Th</option>
@@ -432,7 +351,7 @@ if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){navigato
             <option value="60m">Lari 60m</option>
             <option value="80m">Lari 80m</option>
             <option value="100m">Lari 100m</option>
-            <option value="Umum">Umum / Lempar</option><option value="SLJ">Standing Long Jump (m)</option><option value="VJ">Lompat Vertikal (cm)</option><option value="400m">Lari 400m (menit:detik)</option><option value="600m">Lari 600m (menit:detik)</option><option value="800m">Lari 800m (menit:detik)</option><option value="Landing">Skor Landing 1 Kaki (1–5)</option>
+            <option value="Umum">Umum / Lempar</option><option value="SLJ">Standing Long Jump (m)</option><option value="VJ">Lompat Vertikal (cm)</option><option value="600m">Lari 600m (detik)</option><option value="800m">Lari 800m (detik, 150=2:30)</option><option value="Landing">Skor Landing 1 Kaki (1–5)</option>
           </select>
           <input id="evDuration" type="number" min="1" placeholder="Durasi sesi (mnt)" class="rounded-lg px-3 py-2 text-sm bg-slate-950 border border-slate-700"/><input id="evPain" type="number" min="0" max="10" placeholder="Nyeri 0–10" class="rounded-lg px-3 py-2 text-sm bg-slate-950 border border-slate-700"/><input id="evRpe" type="number" min="1" max="10" placeholder="RPE 1–10" class="rounded-lg px-3 py-2 text-sm bg-slate-950 border border-slate-700" />
           <select id="evShoulder" class="rounded-lg px-3 py-2 text-sm bg-slate-950 border border-slate-700">
@@ -444,9 +363,9 @@ if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){navigato
         </div>
 
         <div class="grid grid-cols-2 md:grid-cols-6 gap-2.5">
-          <input id="evTest1" type="text" step="0.01" inputmode="decimal" placeholder="Tes 1 (dtk / m)" class="rounded-lg px-3 py-2 text-sm bg-slate-950 border border-slate-700" />
-          <input id="evTest2" type="text" step="0.01" inputmode="decimal" placeholder="Tes 2 (dtk / m)" class="rounded-lg px-3 py-2 text-sm bg-slate-950 border border-slate-700" />
-          <input id="evTest3" type="text" step="0.01" inputmode="decimal" placeholder="Tes 3 (dtk / m)" class="rounded-lg px-3 py-2 text-sm bg-slate-950 border border-slate-700" />
+          <input id="evTest1" type="number" step="0.01" placeholder="Tes 1 (dtk / m)" class="rounded-lg px-3 py-2 text-sm bg-slate-950 border border-slate-700" />
+          <input id="evTest2" type="number" step="0.01" placeholder="Tes 2 (dtk / m)" class="rounded-lg px-3 py-2 text-sm bg-slate-950 border border-slate-700" />
+          <input id="evTest3" type="number" step="0.01" placeholder="Tes 3 (dtk / m)" class="rounded-lg px-3 py-2 text-sm bg-slate-950 border border-slate-700" />
           <input id="evThrow" type="number" step="0.1" placeholder="Lempar (m)" class="rounded-lg px-3 py-2 text-sm bg-slate-950 border border-slate-700" />
           <input id="evSplit1" type="number" step="0.01" placeholder="800m split 400 pertama (dtk)" class="rounded-lg px-3 py-2 text-sm bg-slate-950 border border-slate-700"/><input id="evSplit2" type="number" step="0.01" placeholder="800m split 400 kedua (dtk)" class="rounded-lg px-3 py-2 text-sm bg-slate-950 border border-slate-700"/><input id="evCond" placeholder="Kondisi: angin/permukaan/sepatu" class="rounded-lg px-3 py-2 text-sm bg-slate-950 border border-slate-700"/><input id="evDate" type="date" title="Tanggal (kosong=hari ini)" class="rounded-lg px-3 py-2 text-sm bg-slate-950 border border-slate-700"/><input id="evCoach" placeholder="Catatan / Pelatih" class="col-span-2 rounded-lg px-3 py-2 text-sm bg-slate-950 border border-slate-700" />
         </div>
@@ -491,13 +410,12 @@ if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){navigato
           <select id="rekapMonth" onchange="renderMonthlyRecap()" class="rounded-lg px-3 py-2 text-sm bg-slate-900 border border-slate-700">
             <option value="ALL">Semua Bulan</option>
           </select>
-          <select id="rekapName" onchange="renderMonthlyRecap()" class="rounded-lg px-3 py-2 text-sm bg-slate-900 border border-slate-700"><option value="ALL">Semua Atlet</option></select>
-<select id="rekapEvent" onchange="renderMonthlyRecap()" class="rounded-lg px-3 py-2 text-sm bg-slate-900 border border-slate-700">
+          <select id="rekapEvent" onchange="renderMonthlyRecap()" class="rounded-lg px-3 py-2 text-sm bg-slate-900 border border-slate-700">
             <option value="ALL">Semua Nomor</option>
             <option value="60m">60m</option>
             <option value="80m">80m</option>
             <option value="100m">100m</option>
-            <option value="Umum">Umum / Lempar</option><option value="SLJ">Standing Long Jump (m)</option><option value="VJ">Lompat Vertikal (cm)</option><option value="400m">Lari 400m (menit:detik)</option><option value="600m">Lari 600m (menit:detik)</option><option value="800m">Lari 800m (menit:detik)</option><option value="Landing">Skor Landing 1 Kaki (1–5)</option>
+            <option value="Umum">Umum / Lempar</option><option value="SLJ">Standing Long Jump (m)</option><option value="VJ">Lompat Vertikal (cm)</option><option value="600m">Lari 600m (detik)</option><option value="800m">Lari 800m (detik, 150=2:30)</option><option value="Landing">Skor Landing 1 Kaki (1–5)</option>
           </select>
           <button onclick="exportRekapCSV()" class="px-3 py-2 rounded-lg bg-slate-800 text-xs font-medium border border-slate-700">Export Rekap CSV</button>
         </div>
@@ -517,7 +435,7 @@ if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){navigato
               <th class="px-4 py-3">PB 60m</th>
               <th class="px-4 py-3">PB 80m</th>
               <th class="px-4 py-3">PB 100m</th>
-              <th class="px-4 py-3">PB 400m</th><th class="px-4 py-3">PB 600m</th><th class="px-4 py-3">PB 800m</th><th class="px-4 py-3">PB SLJ</th><th class="px-4 py-3">PB VJ</th><th class="px-4 py-3">Landing</th><th class="px-4 py-3">Rata² Sprint</th>
+              <th class="px-4 py-3">PB 600m</th><th class="px-4 py-3">PB 800m</th><th class="px-4 py-3">PB SLJ</th><th class="px-4 py-3">PB VJ</th><th class="px-4 py-3">Landing</th><th class="px-4 py-3">Rata² Sprint</th>
               <th class="px-4 py-3">Lempar Max</th>
               <th class="px-4 py-3">RPE Rata²</th>
               <th class="px-4 py-3">Catatan / Alert</th>
@@ -546,9 +464,9 @@ if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){navigato
 <div id="backupBox" class="panel-card bg-amber-950/40 border border-amber-800 rounded-xl p-4 text-sm"></div>
 <div class="grid md:grid-cols-2 gap-4">
 <form onsubmit="addGrowth(event)" class="panel-card bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2"><h3 class="font-semibold text-sky-400">📏 Pertumbuhan (3 bulanan)</h3><input required id="grName" list="rosterNames" placeholder="Nama atlet" class="w-full rounded-lg px-3 py-2 text-sm bg-slate-950 border border-slate-700"><div class="grid grid-cols-3 gap-2"><input required id="grHeight" type="number" step="0.1" placeholder="Tinggi cm" class="rounded-lg px-3 py-2 text-sm bg-slate-950 border border-slate-700"><input id="grSit" type="number" step="0.1" placeholder="Tinggi duduk" class="rounded-lg px-3 py-2 text-sm bg-slate-950 border border-slate-700"><input id="grWeight" type="number" step="0.1" placeholder="Berat kg" class="rounded-lg px-3 py-2 text-sm bg-slate-950 border border-slate-700"></div><button class="px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-semibold">Simpan</button><div id="growthList" class="text-xs space-y-1"></div></form>
-<form onsubmit="addTarget(event)" class="panel-card bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2"><h3 class="font-semibold text-sky-400">🎯 Target PB & Video</h3><input required id="tgName" list="rosterNames" placeholder="Nama atlet" class="w-full rounded-lg px-3 py-2 text-sm bg-slate-950 border border-slate-700"><div class="grid grid-cols-2 gap-2"><select id="tgEvent" class="rounded-lg px-3 py-2 text-sm bg-slate-950 border border-slate-700"><option>60m</option><option>80m</option><option>100m</option><option>400m</option><option>600m</option><option>800m</option><option>SLJ</option><option>VJ</option><option>Landing</option></select><input required id="tgVal" type="number" step="0.01" placeholder="Target (800m detik)" class="rounded-lg px-3 py-2 text-sm bg-slate-950 border border-slate-700"></div><input id="tgVideo" placeholder="Link video teknik" class="w-full rounded-lg px-3 py-2 text-sm bg-slate-950 border border-slate-700"><button class="px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-semibold">Simpan</button><div id="targetList" class="text-xs space-y-1"></div></form></div>
+<form onsubmit="addTarget(event)" class="panel-card bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2"><h3 class="font-semibold text-sky-400">🎯 Target PB & Video</h3><input required id="tgName" list="rosterNames" placeholder="Nama atlet" class="w-full rounded-lg px-3 py-2 text-sm bg-slate-950 border border-slate-700"><div class="grid grid-cols-2 gap-2"><select id="tgEvent" class="rounded-lg px-3 py-2 text-sm bg-slate-950 border border-slate-700"><option>60m</option><option>80m</option><option>100m</option><option>600m</option><option>800m</option><option>SLJ</option><option>VJ</option><option>Landing</option></select><input required id="tgVal" type="number" step="0.01" placeholder="Target (800m detik)" class="rounded-lg px-3 py-2 text-sm bg-slate-950 border border-slate-700"></div><input id="tgVideo" placeholder="Link video teknik" class="w-full rounded-lg px-3 py-2 text-sm bg-slate-950 border border-slate-700"><button class="px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-semibold">Simpan</button><div id="targetList" class="text-xs space-y-1"></div></form></div>
 <div class="panel-card bg-slate-900 border border-slate-800 rounded-xl p-4"><h3 class="font-semibold text-sky-400 mb-2">📊 Beban Mingguan sRPE & Nyeri Berulang</h3><div id="loadList" class="text-sm space-y-1"></div></div>
-<div class="panel-card bg-slate-900 border border-slate-800 rounded-xl p-4"><h3 class="font-semibold text-sky-400 mb-2">🏆 Peringkat (pelatih) + Norma Usia</h3><select id="rankEvent" onchange="renderPro()" class="rounded-lg px-3 py-2 text-sm bg-slate-950 border border-slate-700 mb-2"><option>60m</option><option>80m</option><option>100m</option><option>400m</option><option>600m</option><option>800m</option><option>SLJ</option><option>VJ</option><option>Landing</option></select><div id="rankList" class="text-sm space-y-1"></div></div></section>
+<div class="panel-card bg-slate-900 border border-slate-800 rounded-xl p-4"><h3 class="font-semibold text-sky-400 mb-2">🏆 Peringkat (pelatih) + Norma Usia</h3><select id="rankEvent" onchange="renderPro()" class="rounded-lg px-3 py-2 text-sm bg-slate-950 border border-slate-700 mb-2"><option>60m</option><option>80m</option><option>100m</option><option>600m</option><option>800m</option><option>SLJ</option><option>VJ</option><option>Landing</option></select><div id="rankList" class="text-sm space-y-1"></div></div></section>
 </main>
 
   <script>
@@ -567,15 +485,9 @@ if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){navigato
       window.supabase &&
       typeof window.supabase.createClient === "function";
 
-    let sb = isCloudConfigured
+    const sb = isCloudConfigured
       ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
       : null;
-
-    if(!sb && SUPABASE_URL.includes('supabase.co') && !SUPABASE_ANON_KEY.includes('YOUR')){
-      var _s=document.createElement('script');_s.src='https://unpkg.com/@supabase/supabase-js@2';
-      _s.onload=function(){try{sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);syncFromCloud(false);}catch(e){console.error(e)}};
-      document.head.appendChild(_s);
-    }
 
     function setCloudStatus(text, colorClass) {
       const el = document.getElementById('cloudStatus');
@@ -619,11 +531,10 @@ function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
       renderTrendChart();
     }
 
-    function evUnit(e){return {'60m':'dtk','80m':'dtk','100m':'dtk','400m':'dtk','600m':'dtk','800m':'dtk','SLJ':'m','VJ':'cm','Landing':'/5','Umum':'m'}[e]||'';}
-function evLabel(e){return {'60m':'Lari 60m','80m':'Lari 80m','100m':'Lari 100m','400m':'Lari 400m','600m':'Lari 600m','800m':'Lari 800m','SLJ':'Standing Long Jump','VJ':'Lompat Vertikal','Landing':'Skor Landing','Umum':'Umum / Lempar'}[e]||e;}
+    function evUnit(e){return {'60m':'dtk','80m':'dtk','100m':'dtk','600m':'dtk','800m':'dtk','SLJ':'m','VJ':'cm','Landing':'/5','Umum':'m'}[e]||'';}
+function evLabel(e){return {'60m':'Lari 60m','80m':'Lari 80m','100m':'Lari 100m','600m':'Lari 600m','800m':'Lari 800m','SLJ':'Standing Long Jump','VJ':'Lompat Vertikal','Landing':'Skor Landing','Umum':'Umum / Lempar'}[e]||e;}
 function higherBetter(e){return ['SLJ','VJ','Landing','Umum'].includes(e);}
-function parseVal(v){v=String(v).trim();if(!v)return NaN;if(v.includes(':')){const[a,b]=v.split(':');return (+a)*60+(+b);}return parseFloat(v);}
-function fmtVal(e,v){if(v===null||v===undefined||isNaN(v))return '-';if(e==='400m'||e==='600m'||e==='800m'){var m=Math.floor(v/60),s=v-m*60;return m+':'+s.toFixed(2).padStart(5,'0');}return v.toFixed(2)+evUnit(e);}
+function fmtVal(e,v){if(v===null||v===undefined||isNaN(v))return '-';if(e==='600m'||e==='800m'){var m=Math.floor(v/60),s=v-m*60;return m+':'+s.toFixed(2).padStart(5,'0');}return v.toFixed(2)+evUnit(e);}
 function renderPilars() {
       document.getElementById('pilarGrid').innerHTML = PILAR_DATA.map(p => `
         <div class="panel-card bg-slate-900 border border-slate-800 rounded-xl p-5 print-card">
@@ -691,12 +602,8 @@ function renderAgeCards() {
     function swReset() { clearInterval(swTimer); swTimer = null; swElapsed = 0; laps = []; document.getElementById('swDisplay').textContent = '00:00.00'; document.getElementById('swBtn').textContent = 'Mulai'; document.getElementById('swLaps').innerHTML = ''; }
     function sendSplitToTest(sec, fieldId) {
       switchTab('evaluasi');
-      const ev=document.getElementById('evEvent').value;
-      document.getElementById(fieldId).value = ['400m','600m','800m'].includes(ev)?fmtVal(ev,+sec):sec;
-      document.getElementById('evName').focus();
+      document.getElementById(fieldId).value = sec;
     }
-    function sendCurrentToTest(){const t=swTimer?swElapsed+Date.now()-swStart:swElapsed;if(t<=0){alert('Stopwatch belum jalan');return;}
-      const sec=(t/1000).toFixed(2);const f=!document.getElementById('evTest1').value?'evTest1':!document.getElementById('evTest2').value?'evTest2':'evTest3';sendSplitToTest(sec,f);}
 
     // Interval Timer
     let ivTimer = null, ivLeft = 0, ivSet = 0, ivTotal = 6, ivIsWork = true;
@@ -795,13 +702,6 @@ function renderAgeCards() {
           monthKey:x.month_key||getMonthKey(x.eval_date),duration:x.duration??'',pain:x.pain??'',srpe:x.srpe??'',split1:x.split1??'',split2:x.split2??'',cond:x.cond||''
         }));
 
-        // Gabung, jangan timpa: data lokal yg belum ada di cloud dipertahankan + diupload
-        const localR=getRoster(),localE=getEvals();
-        const cloudRids=new Set(roster.map(x=>x.id)),cloudEids=new Set(evals.map(x=>x.id));
-        const onlyR=localR.filter(x=>!x.id||!cloudRids.has(x.id));
-        const onlyE=localE.filter(x=>!x.id||!cloudEids.has(x.id));
-        for(const x of onlyR){try{const{data,error}=await sb.from('roster').insert([{name:x.name,age:x.age,hadir:x.hadir||0,throws:x.throws||0,dob:x.dob||null,sex:x.sex||null,height:numOrNull(x.height),weight:numOrNull(x.weight)}]).select().single();if(!error&&data){x.id=data.id;roster.push(x);}}catch(e){roster.push(x);}}
-        for(const x of onlyE){try{const{data,error}=await sb.from('evaluations').insert([{name:x.name,age:x.age,event:x.event||'Umum',test1:numOrNull(x.test1),test2:numOrNull(x.test2),test3:numOrNull(x.test3),throw_dist:numOrNull(x.throwDist),rpe:x.rpe,shoulder:x.shoulder,coach:x.coach,eval_date:x.date,month_key:x.monthKey,duration:numOrNull(x.duration),pain:numOrNull(x.pain),srpe:numOrNull(x.srpe),split1:numOrNull(x.split1),split2:numOrNull(x.split2),cond:x.cond||null}]).select().single();if(!error&&data){x.id=data.id;evals.unshift(x);}else evals.unshift(x);}catch(e){evals.unshift(x);}}
         setRosterLocal(roster);setEvalsLocal(evals);
         try{const [gRes,tRes]=await Promise.all([sb.from('growth').select('*').order('created_at',{ascending:false}),sb.from('targets').select('*')]);
         if(!gRes.error&&gRes.data?.length)localStorage.setItem('cr_growth',JSON.stringify(gRes.data.map(x=>({name:x.name,h:x.height,sit:x.sit_height||'',w:x.weight||'',date:x.measure_date||''}))));
@@ -811,18 +711,13 @@ function renderAgeCards() {
       } catch (err) {
         console.error('Supabase sync error:', err);
         setCloudStatus('● Offline / Cache Lokal', 'text-rose-400');
-        if (showToast) alert('Gagal sinkronisasi: '+(err.message||err.code||err)+'\nMenggunakan cache lokal.');
+        if (showToast) alert('Gagal sinkronisasi ke Supabase. Menggunakan cache lokal.');
       }
     }
 
     // Roster CRUD
     async function addAthlete(e) {
       e.preventDefault();
-      if(editingRoster!==null){const r=getRoster();const old=r[editingRoster];
-        Object.assign(old,{name:document.getElementById('athName').value.trim(),age:document.getElementById('athAge').value,dob:document.getElementById('athDob').value,sex:document.getElementById('athSex').value,height:document.getElementById('athHeight').value,weight:document.getElementById('athWeight').value});
-        editingRoster=null;setRosterLocal(r);e.target.reset();
-        if(sb&&old.id)sb.from('roster').update({name:old.name,age:old.age,dob:old.dob||null,sex:old.sex||null,height:numOrNull(old.height),weight:numOrNull(old.weight)}).eq('id',old.id).then(x=>{if(x.error)console.error(x.error)});
-        return;}
       const name = document.getElementById('athName').value.trim();
       const age=document.getElementById('athAge').value; const dob=document.getElementById('athDob').value, sex=document.getElementById('athSex').value, height=document.getElementById('athHeight').value, weight=document.getElementById('athWeight').value;
       if (sb) {
@@ -896,7 +791,7 @@ function renderAgeCards() {
           <td class="px-4 py-2.5">${x.age}</td>
           <td class="px-4 py-2.5">${x.hadir}x <button onclick="incRoster(${i},'hadir')" class="no-print ml-1 px-2 py-0.5 rounded bg-emerald-700 text-xs text-white">+1</button></td>
           <td class="px-4 py-2.5">${x.throws} <button onclick="incRoster(${i},'throws')" class="no-print ml-1 px-2 py-0.5 rounded bg-sky-700 text-xs text-white">+1</button> <button onclick="resetThrows(${i})" class="no-print ml-1 text-xs text-slate-400 hover:underline">Reset</button></td>
-          <td class="px-4 py-2.5 no-print"><button onclick="editRoster(${i})" class="text-xs text-sky-400 hover:underline mr-2">Edit</button><button onclick="delRoster(${i})" class="text-xs text-rose-400 hover:underline">Hapus</button></td>
+          <td class="px-4 py-2.5 no-print"><button onclick="delRoster(${i})" class="text-xs text-rose-400 hover:underline">Hapus</button></td>
         </tr>
       `).join('');
     }
@@ -954,11 +849,9 @@ function renderAgeCards() {
       const now = new Date();
       const isoMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
       const dv=document.getElementById('evDate')?.value;const evalDate=dv?new Date(dv+'T00:00:00').toLocaleDateString('id-ID'):now.toLocaleDateString('id-ID');const isoMonth2=dv?dv.slice(0,7):isoMonth;
-      const _ev=document.getElementById('evEvent').value;localStorage.setItem('cr_last_event',_ev);const _tests=['evTest1','evTest2','evTest3'].map(id=>parseVal(document.getElementById(id).value)).filter(v=>!isNaN(v));
+      const _ev=document.getElementById('evEvent').value;const _tests=['evTest1','evTest2','evTest3'].map(id=>parseFloat(document.getElementById(id).value)).filter(v=>!isNaN(v));
 if(_ev==='Landing'&&_tests.some(v=>v<1||v>5)){alert('Skor Landing harus 1-5');return;}
 if(!_tests.length&&!document.getElementById('evThrow').value){alert('Isi minimal satu Tes atau Lempar');return;}
-      if(editingIdx===null){const _nm=document.getElementById('evName').value.trim();const _dup=getEvals().some(r=>r.name.toLowerCase()===_nm.toLowerCase()&&(r.event||'Umum')===_ev&&r.date===evalDate);
-      if(_dup&&!confirm('Data '+_nm+' nomor '+evLabel(_ev)+' tanggal '+evalDate+' sudah ada. Tetap simpan sebagai data baru?'))return;}
 const item = {
         name: document.getElementById('evName').value.trim(),
         age: document.getElementById('evAge').value,
@@ -974,8 +867,7 @@ const item = {
         monthKey: isoMonth2
       };
 
-      ['test1','test2','test3'].forEach(k=>{if(item[k])item[k]=String(parseVal(item[k]));});
-if(editingIdx!==null){const arr=getEvals();item.id=arr[editingIdx]?.id;if(item.event==='Umum'&&!item.throwDist&&_tests.length)item.throwDist=String(Math.max(..._tests));arr[editingIdx]=item;editingIdx=null;if(sb&&item.id){sb.from('evaluations').update({name:item.name,age:item.age,event:item.event,test1:numOrNull(item.test1),test2:numOrNull(item.test2),test3:numOrNull(item.test3),throw_dist:numOrNull(item.throwDist),rpe:item.rpe,shoulder:item.shoulder,coach:item.coach,eval_date:item.date,month_key:item.monthKey,duration:numOrNull(item.duration),pain:numOrNull(item.pain),srpe:numOrNull(item.srpe),split1:numOrNull(item.split1),split2:numOrNull(item.split2),cond:item.cond||null}).eq('id',item.id).then(function(r){if(r.error)console.error(r.error)});}setEvalsLocal(arr);e.target.reset();document.querySelector('#tab-evaluasi form button[type=submit]').textContent='Simpan Evaluasi';return;}
+      if(editingIdx!==null){const arr=getEvals();item.id=arr[editingIdx]?.id;if(item.event==='Umum'&&!item.throwDist&&_tests.length)item.throwDist=String(Math.max(..._tests));arr[editingIdx]=item;editingIdx=null;if(sb&&item.id){sb.from('evaluations').update({name:item.name,age:item.age,event:item.event,test1:numOrNull(item.test1),test2:numOrNull(item.test2),test3:numOrNull(item.test3),throw_dist:numOrNull(item.throwDist),rpe:item.rpe,shoulder:item.shoulder,coach:item.coach,eval_date:item.date,month_key:item.monthKey,duration:numOrNull(item.duration),pain:numOrNull(item.pain),srpe:numOrNull(item.srpe),split1:numOrNull(item.split1),split2:numOrNull(item.split2),cond:item.cond||null}).eq('id',item.id).then(function(r){if(r.error)console.error(r.error)});}setEvalsLocal(arr);e.target.reset();document.querySelector('#tab-evaluasi form button[type=submit]').textContent='Simpan Evaluasi';return;}
 if (sb) {
         try {
           const { data, error } = await sb.from('evaluations').insert([{
@@ -1006,21 +898,19 @@ if (sb) {
       setEvalsLocal(arr);
       e.target.reset();
       if (activeEvalSubTab !== 'ALL') {
-        document.getElementById('evEvent').value = activeEvalSubTab!=='ALL'?activeEvalSubTab:(localStorage.getItem('cr_last_event')||'60m');
+        document.getElementById('evEvent').value = activeEvalSubTab;
       }
     }
 
     let editingIdx=null;
 function editEval(i){const r=getEvals()[i];if(!r)return;editingIdx=i;const set=(id,v)=>{const e=document.getElementById(id);if(e)e.value=v??'';};
-set('evName',r.name);set('evAge',r.age);set('evEvent',r.event||'Umum');const _f=v=>v&&['400m','600m','800m'].includes(r.event)?fmtVal(r.event,+v):v;set('evTest1',_f(r.test1));set('evTest2',_f(r.test2));set('evTest3',_f(r.test3));set('evThrow',r.throwDist);set('evSplit1',r.split1);set('evSplit2',r.split2);set('evCond',r.cond);set('evRpe',r.rpe==='-'?'':r.rpe);set('evDuration',r.duration);set('evPain',r.pain);set('evShoulder',r.shoulder);set('evCoach',r.coach==='-'?'':r.coach);
+set('evName',r.name);set('evAge',r.age);set('evEvent',r.event||'Umum');set('evTest1',r.test1);set('evTest2',r.test2);set('evTest3',r.test3);set('evThrow',r.throwDist);set('evSplit1',r.split1);set('evSplit2',r.split2);set('evCond',r.cond);set('evRpe',r.rpe==='-'?'':r.rpe);set('evDuration',r.duration);set('evPain',r.pain);set('evShoulder',r.shoulder);set('evCoach',r.coach==='-'?'':r.coach);
 document.querySelector('#tab-evaluasi form button[type=submit]').textContent='Simpan Perubahan (Edit)';document.getElementById('evName').scrollIntoView({behavior:'smooth'});}
 async function delEval(origIdx) {
       const arr = getEvals();
       const target = arr[origIdx];
-      if(!confirm('Hapus evaluasi '+target.name+' '+evLabel(target.event||'Umum')+'?'))return;
       arr.splice(origIdx, 1);
       setEvalsLocal(arr);
-      showUndo(target,origIdx);
       if (sb && target && target.id) {
         try {
           await sb.from('evaluations').delete().eq('id', target.id);
@@ -1042,10 +932,7 @@ async function delEval(origIdx) {
 
     function renderEvals() {
       const all = getEvals().map((item, idx) => ({ ...item, _origIdx: idx, event: item.event || 'Umum' }));
-      const _nf=document.getElementById('evalNameFilter');
-      if(_nf){const _cur=_nf.value;const _names=[...new Set(all.map(x=>x.name))].sort();_nf.innerHTML='<option value="ALL">Semua Atlet</option>'+_names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');_nf.value=_names.includes(_cur)?_cur:'ALL';}
-      let arr = activeEvalSubTab === 'ALL' ? all : all.filter(x => x.event === activeEvalSubTab);
-      const _fv=document.getElementById('evalNameFilter')?.value||'ALL'; if(_fv!=='ALL')arr=arr.filter(x=>x.name===_fv);
+      const arr = activeEvalSubTab === 'ALL' ? all : all.filter(x => x.event === activeEvalSubTab);
       const body = document.getElementById('evalTableBody');
       if (!arr.length) {
         body.innerHTML = '<tr><td colspan="11" class="px-4 py-6 text-center text-slate-500">Belum ada data evaluasi untuk kategori ini.</td></tr>';
@@ -1151,13 +1038,13 @@ async function delEval(origIdx) {
 
       const map = new Map();
       roster.forEach(a => {
-        map.set(a.name, { name: a.name, age: a.age, sessions: 0, pb60:null,pb80:null,pb100:null,pb400:null,pb600:null,pb800:null,pbSLJ:null,pbVJ:null,pbLanding:null, testAvgs: [], maxThrow: 0, rpes: [], alerts: [] });
+        map.set(a.name, { name: a.name, age: a.age, sessions: 0, pb60:null,pb80:null,pb100:null,pb600:null,pb800:null,pbSLJ:null,pbVJ:null,pbLanding:null, testAvgs: [], maxThrow: 0, rpes: [], alerts: [] });
       });
 
       evals.forEach(r => {
         const key = r.name;
         if (!map.has(key)) {
-          map.set(key, { name: key, age: r.age || '-', sessions: 0, pb60:null,pb80:null,pb100:null,pb400:null,pb600:null,pb800:null,pbSLJ:null,pbVJ:null,pbLanding:null, testAvgs: [], maxThrow: 0, rpes: [], alerts: [] });
+          map.set(key, { name: key, age: r.age || '-', sessions: 0, pb60:null,pb80:null,pb100:null,pb600:null,pb800:null,pbSLJ:null,pbVJ:null,pbLanding:null, testAvgs: [], maxThrow: 0, rpes: [], alerts: [] });
         }
         const row = map.get(key);
         row.sessions += 1;
@@ -1165,7 +1052,7 @@ async function delEval(origIdx) {
         if (t.best !== null) {
           if (r.event === '60m' && (row.pb60 === null || t.best < row.pb60)) row.pb60 = t.best;
           if (r.event === '80m' && (row.pb80 === null || t.best < row.pb80)) row.pb80 = t.best;
-          if(r.event==='100m'&&(row.pb100===null||t.best<row.pb100))row.pb100=t.best;if(r.event==='400m'&&(row.pb400===null||t.best<row.pb400))row.pb400=t.best;if(r.event==='600m'&&(row.pb600===null||t.best<row.pb600))row.pb600=t.best;if(r.event==='800m'&&(row.pb800===null||t.best<row.pb800))row.pb800=t.best;if(r.event==='SLJ'&&(row.pbSLJ===null||t.best>row.pbSLJ))row.pbSLJ=t.best;if(r.event==='VJ'&&(row.pbVJ===null||t.best>row.pbVJ))row.pbVJ=t.best;if(r.event==='Landing'&&(row.pbLanding===null||t.best>row.pbLanding))row.pbLanding=t.best;
+          if(r.event==='100m'&&(row.pb100===null||t.best<row.pb100))row.pb100=t.best;if(r.event==='600m'&&(row.pb600===null||t.best<row.pb600))row.pb600=t.best;if(r.event==='800m'&&(row.pb800===null||t.best<row.pb800))row.pb800=t.best;if(r.event==='SLJ'&&(row.pbSLJ===null||t.best>row.pbSLJ))row.pbSLJ=t.best;if(r.event==='VJ'&&(row.pbVJ===null||t.best>row.pbVJ))row.pbVJ=t.best;if(r.event==='Landing'&&(row.pbLanding===null||t.best>row.pbLanding))row.pbLanding=t.best;
         }
         if(t.avg!==null&&['60m','80m','100m'].includes(r.event))row.testAvgs.push(t.avg);
         const th = parseFloat(r.throwDist) || 0;
@@ -1184,13 +1071,7 @@ async function delEval(origIdx) {
     }
 
     function renderMonthlyRecap() {
-      const _sel=document.getElementById('rekapName');
-      if(_sel){const _cur=_sel.value;const _names=[...new Set([...getRoster().map(a=>a.name),...getEvals().map(r=>r.name)])].sort();
-      _sel.innerHTML='<option value="ALL">Semua Atlet</option>'+_names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');
-      _sel.value=_names.includes(_cur)?_cur:'ALL';}
-      let rows = computeMonthlyRecapRows();
-      const _nf=document.getElementById('rekapName')?.value||'ALL';
-      if(_nf!=='ALL')rows=rows.filter(r=>r.name===_nf);
+      const rows = computeMonthlyRecapRows();
       const activeRows = rows.filter(r => r.sessions > 0);
       const totalSessions = rows.reduce((a,b) => a+b.sessions, 0);
       const alertCount = rows.filter(r => r.uniqueAlerts.length > 0).length;
@@ -1218,19 +1099,19 @@ async function delEval(origIdx) {
           <td class="px-4 py-2.5 font-mono">${r.pb60 !== null ? r.pb60.toFixed(2)+'s' : '-'}</td>
           <td class="px-4 py-2.5 font-mono">${r.pb80 !== null ? r.pb80.toFixed(2)+'s' : '-'}</td>
           <td class="px-4 py-2.5 font-mono">${r.pb100 !== null ? r.pb100.toFixed(2)+'s' : '-'}</td>
-          <td class="px-4 py-2.5 font-mono">${fmtVal('400m',r.pb400)}</td><td class="px-4 py-2.5 font-mono">${fmtVal('600m',r.pb600)}</td><td class="px-4 py-2.5 font-mono">${fmtVal('800m',r.pb800)}</td><td class="px-4 py-2.5 font-mono">${fmtVal('SLJ',r.pbSLJ)}</td><td class="px-4 py-2.5 font-mono">${fmtVal('VJ',r.pbVJ)}</td><td class="px-4 py-2.5 font-mono">${fmtVal('Landing',r.pbLanding)}</td><td class="px-4 py-2.5 font-mono">${r.avgTest!==null?r.avgTest.toFixed(2)+'s':'-'}</td>
+          <td class="px-4 py-2.5 font-mono">${fmtVal('600m',r.pb600)}</td><td class="px-4 py-2.5 font-mono">${fmtVal('800m',r.pb800)}</td><td class="px-4 py-2.5 font-mono">${fmtVal('SLJ',r.pbSLJ)}</td><td class="px-4 py-2.5 font-mono">${fmtVal('VJ',r.pbVJ)}</td><td class="px-4 py-2.5 font-mono">${fmtVal('Landing',r.pbLanding)}</td><td class="px-4 py-2.5 font-mono">${r.avgTest!==null?r.avgTest.toFixed(2)+'s':'-'}</td>
           <td class="px-4 py-2.5 font-mono">${r.maxThrow > 0 ? r.maxThrow.toFixed(1)+' m' : '-'}</td>
           <td class="px-4 py-2.5 font-mono">${r.avgRpe !== null ? r.avgRpe.toFixed(1) : '-'}</td>
           <td class="px-4 py-2.5 text-xs">${r.uniqueAlerts.length ? `<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300">${r.uniqueAlerts.join(', ')}</span>` : '<span class="text-emerald-400">Aman</span>'}</td>
-          <td class="px-4 py-2.5 no-print"><button onclick="copyMonthlyWA(\'${esc(r.name).replace(/\'/g,"\\'")}\')" class="text-xs text-emerald-400 hover:underline">WA</button></td>
+          <td class="px-4 py-2.5 no-print"><button onclick="copyMonthlyWA(${idx})" class="text-xs text-emerald-400 hover:underline">WA</button></td>
         </tr>
       `).join('');
     }
 
-    function copyMonthlyWA(name) {
-      const r = computeMonthlyRecapRows().find(x=>x.name===name); if(!r){alert('Data atlet tidak ditemukan');return;}
+    function copyMonthlyWA(idx) {
+      const r = computeMonthlyRecapRows()[idx];
       const mLabel = formatMonthLabel(document.getElementById('rekapMonth').value || 'ALL');
-      const msg = `*REKAP BULANAN ATLET — CILMAS RAYA ATLETIK KLUB JAKARTA*\nPeriode: ${mLabel}\nNama: ${r.name} (${r.age})\nTotal Sesi: ${r.sessions}\nPB 60m: ${r.pb60 !== null ? r.pb60.toFixed(2)+'s' : '-'} | PB 80m: ${r.pb80 !== null ? r.pb80.toFixed(2)+'s' : '-'} | PB 100m: ${r.pb100 !== null ? r.pb100.toFixed(2)+'s' : '-'} | PB 400m: ${fmtVal('400m',r.pb400)} | PB 600m: ${fmtVal('600m',r.pb600)} | PB 800m: ${fmtVal('800m',r.pb800)}\nPB SLJ: ${fmtVal('SLJ',r.pbSLJ)} | PB VJ: ${fmtVal('VJ',r.pbVJ)} | Landing: ${fmtVal('Landing',r.pbLanding)}\nRata-rata Tes (1–3): ${r.avgTest !== null ? r.avgTest.toFixed(2)+'s' : '-'}\nLempar Maksimal: ${r.maxThrow > 0 ? r.maxThrow.toFixed(1)+' m' : '-'}\nRPE Rata-rata: ${r.avgRpe !== null ? r.avgRpe.toFixed(1)+'/10' : '-'}\nKondisi: ${r.uniqueAlerts.length ? r.uniqueAlerts.join(', ') : 'Aman'}\n_ONE TEAM, ONE SPIRIT, ONE FAMILY_`;
+      const msg = `*REKAP BULANAN ATLET — CILMAS RAYA ATLETIK KLUB JAKARTA*\nPeriode: ${mLabel}\nNama: ${r.name} (${r.age})\nTotal Sesi: ${r.sessions}\nPB 60m: ${r.pb60 !== null ? r.pb60.toFixed(2)+'s' : '-'} | PB 80m: ${r.pb80 !== null ? r.pb80.toFixed(2)+'s' : '-'} | PB 100m: ${r.pb100 !== null ? r.pb100.toFixed(2)+'s' : '-'}\nRata-rata Tes (1–3): ${r.avgTest !== null ? r.avgTest.toFixed(2)+'s' : '-'}\nLempar Maksimal: ${r.maxThrow > 0 ? r.maxThrow.toFixed(1)+' m' : '-'}\nRPE Rata-rata: ${r.avgRpe !== null ? r.avgRpe.toFixed(1)+'/10' : '-'}\nKondisi: ${r.uniqueAlerts.length ? r.uniqueAlerts.join(', ') : 'Aman'}\n_ONE TEAM, ONE SPIRIT, ONE FAMILY_`;
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(msg).then(() => alert(`Rekap bulanan ${esc(r.name)} disalin untuk WhatsApp!`));
       } else {
